@@ -54,7 +54,7 @@ function formatTime() {
 async function getMenuChannelInfo() {
   const custom = await store.getSetting('global', 'menuChannel');
   return {
-    newsletterJid: custom?.newsletterJid || settings.newsletterJid || '120363319098372999@newsletter',
+    newsletterJid: custom?.newsletterJid || settings.newsletterJid || '120363179639202475@newsletter',
     newsletterName: custom?.newsletterName || settings.newsletterName || 'PGWIZ-MD'
   };
 }
