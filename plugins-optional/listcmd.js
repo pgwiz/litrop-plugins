@@ -1,6 +1,7 @@
+const settings = require('../settings');
 /*****************************************************************************
  *                                                                           *
- *                     Developed By Bot Owner                                *
+ *                     Developed By pgwiz                                *
  *                                                                           *
  *  🌐  GitHub   : https://github.com/pgwiz                         *
  *  ▶️  YouTube  : https://youtube.com/@pgwiz                       *
@@ -49,6 +50,7 @@ module.exports = {
     category: 'owner',
     description: 'List all sticker commands',
     usage: '.listcmd',
+    ownerOnly: true,
 
     async handler(sock, message, args, context = {}) {
         const { chatId } = context;
@@ -82,7 +84,7 @@ module.exports = {
 
 /*****************************************************************************
  *                                                                           *
- *                     Developed By Bot Owner                                *
+ *                     Developed By pgwiz                                *
  *                                                                           *
  *  🌐  GitHub   : https://github.com/pgwiz                         *
  *  ▶️  YouTube  : https://youtube.com/@pgwiz                       *
@@ -94,4 +96,3 @@ module.exports = {
  *                 Unauthorized copying or distribution is prohibited.       *
  *                                                                           *
  *****************************************************************************/
-

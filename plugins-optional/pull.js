@@ -1,14 +1,15 @@
-const simpleGit = require('simple-git');
+// Lazy-loaded: const simpleGit = require('simple-git');
 
 module.exports = {
   command: 'gitpull',
-  aliases: ['refresh', 'pull'],
+  aliases: ['pull', 'gpull'],
   category: 'owner',
   description: 'Reload all plugins (Pull changes from git if available)',
   usage: '.gitpull',
   ownerOnly: true,
 
   async handler(sock, message) {
+    const simpleGit = require('simple-git');
     const chatId = message.key.remoteJid;
     const commandHandler = require('../lib/commandHandler');
     const git = simpleGit();

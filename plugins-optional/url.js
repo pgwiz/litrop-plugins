@@ -1,4 +1,4 @@
-const { downloadMediaMessage } = require('@whiskeysockets/baileys')
+const { downloadMediaMessage } = require('../lib/baileys/loader')
 const fs = require('fs')
 const path = require('path')
 const { UploadFileUgu, TelegraPh } = require('../lib/uploader')
@@ -86,7 +86,7 @@ module.exports = {
       const tempDir = path.join(__dirname, '../temp')
       if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir, { recursive: true })
 
-      const tempPath = path.join(tempDir, `${Date.now()}${ext}`)
+      const tempPath = path.join(tempDir, `${Date.now()}_${Math.random().toString(36).slice(2)}${ext}`)
       fs.writeFileSync(tempPath, buffer)
 
       let url = ''

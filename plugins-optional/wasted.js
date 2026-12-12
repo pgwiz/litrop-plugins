@@ -1,4 +1,4 @@
-const axios = require('axios');
+// Lazy-loaded: const axios = require('axios');
 const settings = require('../settings'); // Settings import fixed
 const { channelInfo } = require('../lib/messageConfig');
 
@@ -10,6 +10,7 @@ module.exports = {
   usage: '.wasted @user',
 
   async handler(sock, message, args, context = {}) {
+    const axios = require('axios');
     const chatId = context.chatId || message.key.remoteJid;
     let userToWaste;
     if (message.message?.extendedTextMessage?.contextInfo?.mentionedJid?.length > 0) {
@@ -33,7 +34,7 @@ module.exports = {
       }
       const wastedResponse = await axios.get(
         `https://some-random-api.com/canvas/overlay/wasted?avatar=${encodeURIComponent(profilePic)}`,
-        { responseType: 'arraybuffer' }
+        { responseType: 'arraybuffer', timeout: 30000 }
       );
       await sock.sendMessage(chatId, {
         image: Buffer.from(wastedResponse.data),

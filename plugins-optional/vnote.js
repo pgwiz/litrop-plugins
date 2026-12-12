@@ -1,6 +1,7 @@
+const settings = require('../settings');
 /*****************************************************************************
  *                                                                           *
- *                     Developed By Bot Owner                                *
+ *                     Developed By pgwiz                                *
  *                                                                           *
  *  🌐  GitHub   : https://github.com/pgwiz                         *
  *  ▶️  YouTube  : https://youtube.com/@pgwiz                       *
@@ -14,7 +15,7 @@
  *****************************************************************************/
 
 
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const { downloadContentFromMessage } = require('../lib/baileys/loader');
 
 module.exports = {
     command: 'vnote',
@@ -54,7 +55,7 @@ module.exports = {
 
 /*****************************************************************************
  *                                                                           *
- *                     Developed By Bot Owner                                *
+ *                     Developed By pgwiz                                *
  *                                                                           *
  *  🌐  GitHub   : https://github.com/pgwiz                         *
  *  ▶️  YouTube  : https://youtube.com/@pgwiz                       *
@@ -66,4 +67,3 @@ module.exports = {
  *                 Unauthorized copying or distribution is prohibited.       *
  *                                                                           *
  *****************************************************************************/
-

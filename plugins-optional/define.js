@@ -1,4 +1,4 @@
-const axios = require('axios');
+// Lazy-loaded: const axios = require('axios');
 
 module.exports = {
   command: 'define',
@@ -8,6 +8,7 @@ module.exports = {
   usage: '.define <word>',
 
   async handler(sock, message, args, context = {}) {
+    const axios = require('axios');
     const chatId = context.chatId || message.key.remoteJid;
     const query = args?.join(' ')?.trim();
 
@@ -17,7 +18,7 @@ module.exports = {
 
     try {
       const url = `https://api.urbandictionary.com/v0/define?term=${encodeURIComponent(query)}`;
-      const { data: json } = await axios.get(url);
+      const { data: json } = await axios.get(url, { timeout: 10000 });
 
       if (!json?.list || json.list.length === 0) {
         return await sock.sendMessage(chatId, { text: '❌ Word not found in the dictionary.' }, { quoted: message });

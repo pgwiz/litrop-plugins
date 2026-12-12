@@ -1,12 +1,13 @@
-const fetch = require('node-fetch');
+// Lazy-loaded: const fetch = require('node-fetch');
 
 module.exports = {
   command: 'itunes',
-  aliases: ['song', 'music', 'track'],
+  aliases: ['itunessong', 'applemusic', 'trackinfo'],
   category: 'info',
   description: 'Get detailed information about a song from iTunes',
   usage: '.itunes <song name>',
   async handler(sock, message, args, context = {}) {
+    const fetch = require('node-fetch');
     const chatId = context.chatId || message.key.remoteJid;
     const text = args.join(' ').trim();
 

@@ -1,4 +1,17 @@
-const axios = require('axios');
+const { HTTP_TIMEOUT } = require('../lib/apiUtils');
+
+// icanhazdadjoke (free, no key) with a local fallback list; the previous
+// discardapi general-joke backend is down (503). Mirrors PGWIZ-MD joke.js.
+const LOCAL_JOKES = [
+  "Why don't scientists trust atoms? Because they make up everything!",
+  "Why did the scarecrow win an award? Because he was outstanding in his field!",
+  "I told my computer I needed a break, and now it won't stop sending me KitKat ads.",
+  "Why don't skeletons fight each other? They don't have the guts.",
+  "What do you call a fish without eyes? A fsh.",
+  "Why did the math book look so sad? Because it had too many problems.",
+  "How does a penguin build its house? Igloos it together.",
+  "Why did the bicycle fall over? Because it was two-tired.",
+];
 
 module.exports = {
   command: 'joke2',
@@ -8,26 +21,19 @@ module.exports = {
   usage: '.joke2',
 
   async handler(sock, message, args, context = {}) {
+    const axios = require('axios');
     const chatId = context.chatId || message.key.remoteJid;
-
+    let jokeText;
     try {
-      const res = await axios.get('https://discardapi.dpdns.org/api/joke/general?apikey=guru');
-
-      if (!res.data || res.data.status !== true) {
-        return await sock.sendMessage(chatId, { text: '❌ Failed to fetch joke.' }, { quoted: message });
-      }
-
-      const setup = res.data.result?.setup || 'No setup found';
-      const punchline = res.data.result?.punchline || 'No punchline found';
-      const creator = res.data.creator || 'Unknown';
-
-      const replyText = `😂 *Joke*\n\n${setup}\n\n👉 ${punchline}`;
-
-      await sock.sendMessage(chatId, { text: replyText }, { quoted: message });
-
-    } catch (err) {
-      console.error('Joke plugin error:', err);
-      await sock.sendMessage(chatId, { text: '❌ Error while fetching joke.' }, { quoted: message });
+      const res = await axios.get('https://icanhazdadjoke.com/', {
+        headers: { Accept: 'application/json', 'User-Agent': 'PGWIZ-MD (WhatsApp bot; joke2 command)' },
+        timeout: HTTP_TIMEOUT
+      });
+      if (!res.data?.joke) throw new Error('Empty joke');
+      jokeText = `😂 *Joke*\n\n${res.data.joke}`;
+    } catch (e) {
+      jokeText = `😂 *Joke*\n\n${LOCAL_JOKES[Math.floor(Math.random() * LOCAL_JOKES.length)]}`;
     }
+    await sock.sendMessage(chatId, { text: jokeText }, { quoted: message });
   }
 };

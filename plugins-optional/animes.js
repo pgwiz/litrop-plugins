@@ -1,4 +1,6 @@
 const axios = require('axios');
+const { HTTP_TIMEOUT } = require('../lib/apiUtils');
+const { openverseImage, assertPublicUrl } = require('../lib/freeProviders');
 
 const supportedAnimes = [
   'akira','akiyama','anna','asuna','ayuzawa','boruto','chiho','chitoge',
@@ -74,17 +76,33 @@ module.exports = {
 
     try {
       const apiUrl = `https://raw.githubusercontent.com/Guru322/api/Guru/BOT-JSON/anime-${typeLower}.json`;
-      const res = await axios.get(apiUrl, { timeout: 15000, validateStatus: s => s < 500 });
-      const images = res.data;
-      if (!Array.isArray(images) || images.length === 0) throw new Error('No images found');
+      let images = [];
+      try {
+        const res = await axios.get(apiUrl, { timeout: HTTP_TIMEOUT, validateStatus: s => s < 500 });
+        if (Array.isArray(res.data)) {
+          images = res.data.filter(u => {
+            try { return typeof u === 'string' && assertPublicUrl(u).protocol === 'https:'; }
+            catch { return false; }
+          });
+        }
+      } catch {}
+      if (images.length === 0) {
+        // Free fallback (Openverse, no key) if the JSON list is gone.
+        const found = await openverseImage(`${typeLower} anime`).catch(() => null);
+        if (found?.url) images = [found.url];
+      }
+      if (images.length === 0) throw new Error('No images found');
       const randomImages = pickRandom(images, Math.min(3, images.length));
 
+      let sent = 0;
       for (const img of randomImages) {
         try {
-          const imageData = await axios.get(img, { responseType: 'arraybuffer', timeout: 15000 });
+          const imageData = await axios.get(img, { responseType: 'arraybuffer', timeout: HTTP_TIMEOUT, maxContentLength: 10 * 1024 * 1024 });
           await sock.sendMessage(chatId, { image: Buffer.from(imageData.data), caption: `_${typeLower}_` }, { quoted: message });
+          sent++;
         } catch {}
       }
+      if (sent === 0) throw new Error('No images could be downloaded');
 
     } catch (err) {
       await sock.sendMessage(chatId, { text: '❌ Failed to fetch anime images. Please try again later.' }, { quoted: message });

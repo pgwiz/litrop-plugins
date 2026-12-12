@@ -1,11 +1,11 @@
-const axios = require('axios');
+// Lazy-loaded: const axios = require('axios');
 
 async function fetchWithRetries(url, retries = 3, delay = 2000) {
   let attempt = 0;
 
   while (attempt < retries) {
     try {
-      const { data } = await axios.get(url);
+      const { data } = await axios.get(url, { timeout: 10000 });
       return data;
     } catch (err) {
       attempt++;
@@ -24,6 +24,7 @@ module.exports = {
   usage: '.why',
 
   async handler(sock, message, args, context = {}) {
+    const axios = require('axios');
     const chatId = context.chatId || message.key.remoteJid;
 
     try {

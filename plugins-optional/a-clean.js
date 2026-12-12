@@ -3,7 +3,7 @@ const isOwnerOrSudo = require('../lib/isOwner');
 
 module.exports = {
   command: 'wipe',
-  aliases: ['clean', 'purge'],
+  aliases: ['clean', 'purge', 'wipemsg', 'cleanmsgs'],
   category: 'admin',
   description: 'Force delete messages (bot/all/prefix)',
   usage: '.wipe [bot | all | prefix] [count]',
@@ -26,10 +26,12 @@ module.exports = {
         isAdm = true; 
       }
 
-      if (!isOwner && !isAdm) return;
+      if (!isOwner && !isAdm) {
+        return await sock.sendMessage(chatId, { text: '❌ Only group admins or the bot owner can use this command.' }, { quoted: message });
+      }
 
       const type = args[0]?.toLowerCase() || 'bot';
-      const count = parseInt(args[1]) || 20;
+      const count = Math.min(Math.max(parseInt(args[1]) || 20, 1), 100);
 
       await sock.sendMessage(chatId, { 
         text: `🧹 Fetching messages...` 

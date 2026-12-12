@@ -1,6 +1,6 @@
-const axios = require('axios');
-const FormData = require('form-data');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+// Lazy-loaded: const axios = require('axios');
+// Lazy-loaded: const FormData = require('form-data');
+const { downloadContentFromMessage } = require('../lib/baileys/loader');
 
 async function getImageBuffer(message) {
   const quoted = message.message?.extendedTextMessage?.contextInfo?.quotedMessage;
@@ -20,6 +20,8 @@ module.exports = {
   description: 'Remove background from an image',
   usage: '.removebg (reply to image or send image with caption)',
   async handler(sock, message, args, context = {}) {
+    const FormData = require('form-data');
+    const axios = require('axios');
     const chatId = context.chatId || message.key.remoteJid;
 
     try {

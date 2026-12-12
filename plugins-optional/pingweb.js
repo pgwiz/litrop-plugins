@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { assertPublicUrl } = require('../lib/freeProviders');
 
 module.exports = {
   command: 'pingweb',
@@ -6,70 +7,68 @@ module.exports = {
   category: 'general',
   description: 'Check bot response time and ping a website',
   usage: '.pingweb [website URL]',
-  
-  async handler(sock, message, args, context) {
-    const { chatId, channelInfo, rawText } = context;
-    
-    const prefix = rawText.match(/^[.!#]/)?.[0] || '.';
-    const commandPart = rawText.slice(prefix.length).trim();
-    const parts = commandPart.split(/\s+/);
-    const url = parts.slice(1).join(' ').trim();
-    
+
+  async handler(sock, message, args, context = {}) {
+    const chatId = context.chatId || message.key.remoteJid;
+    const channelInfo = context.channelInfo || {};
+    const url = (args || []).join(' ').trim();
+
     const startBot = Date.now();
-    const sent = await sock.sendMessage(chatId, { 
+    const sent = await sock.sendMessage(chatId, {
       text: '🏓 Pinging...',
       ...channelInfo
     }, { quoted: message });
-    const endBot = Date.now();
-    const botLatency = endBot - startBot;
-    
+    const botLatency = Date.now() - startBot;
+
     let responseText = `🏓 *Pong!*\n\n📶 *Bot Latency:* ${botLatency}ms`;
-    
+
     if (url) {
+      let testUrl = url;
+      if (!/^https?:\/\//i.test(testUrl)) testUrl = 'https://' + testUrl;
+      let urlObj;
       try {
-        let testUrl = url;
-        if (!testUrl.startsWith('http://') && !testUrl.startsWith('https://')) {
-          testUrl = 'https://' + testUrl;
-        }
-        
-        const urlObj = new URL(testUrl);
-        
+        // SSRF guard: never fetch private/loopback targets from chat input.
+        urlObj = assertPublicUrl(testUrl);
+      } catch {
+        responseText += `\n\n❌ *Invalid or private URL*\n💡 Example: .pingweb google.com`;
+        return await sock.sendMessage(chatId, { text: responseText, edit: sent.key, ...channelInfo });
+      }
+      try {
         const startWeb = Date.now();
-        const response = await axios.get(testUrl, {
+        const response = await axios.get(urlObj.toString(), {
           timeout: 10000,
+          // Do not follow redirects: a public URL could bounce to a
+          // private one. A 3xx still proves the site is reachable.
+          maxRedirects: 0,
+          maxContentLength: 64 * 1024,
           validateStatus: () => true,
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-          }
+          headers: { 'User-Agent': 'Mozilla/5.0' }
         });
-        const endWeb = Date.now();
-        const webLatency = endWeb - startWeb;
-        
+        const webLatency = Date.now() - startWeb;
         responseText += `\n\n🌐 *Website:* ${urlObj.hostname}`;
         responseText += `\n⚡ *Response Time:* ${webLatency}ms`;
-        responseText += `\n📡 *Status:* ${response.status} ${response.statusText}`;
+        responseText += `\n📡 *Status:* ${response.status} ${response.statusText || ''}`;
         responseText += `\n✅ *Reachable:* Yes`;
-        
       } catch (error) {
-        if (error.code === 'ENOTFOUND') {
-          responseText += `\n\n🌐 *Website:* ${url}`;
-          responseText += `\n❌ *Error:* Domain not found`;
+        // axios throws on redirect when maxRedirects is 0 in some versions;
+        // a response object still means reachable.
+        if (error.response) {
+          responseText += `\n\n🌐 *Website:* ${urlObj.hostname}`;
+          responseText += `\n📡 *Status:* ${error.response.status} ${error.response.statusText || ''}`;
+          responseText += `\n✅ *Reachable:* Yes`;
+        } else if (error.code === 'ENOTFOUND') {
+          responseText += `\n\n🌐 *Website:* ${urlObj.hostname}\n❌ *Error:* Domain not found`;
         } else if (error.code === 'ETIMEDOUT' || error.code === 'ECONNABORTED') {
-          responseText += `\n\n🌐 *Website:* ${url}`;
-          responseText += `\n❌ *Error:* Connection timeout`;
-        } else if (error.message.includes('Invalid URL')) {
-          responseText += `\n\n❌ *Invalid URL format*`;
-          responseText += `\n💡 Example: .ping google.com`;
+          responseText += `\n\n🌐 *Website:* ${urlObj.hostname}\n❌ *Error:* Connection timeout`;
         } else {
-          responseText += `\n\n🌐 *Website:* ${url}`;
-          responseText += `\n❌ *Error:* ${error.message}`;
+          responseText += `\n\n🌐 *Website:* ${urlObj.hostname}\n❌ *Error:* ${error.message}`;
         }
       }
     } else {
-      responseText += `\n\n💡 *Tip:* Use \`.ping <url>\` to test website response time`;
-      responseText += `\n📝 *Example:* .ping google.com`;
+      responseText += `\n\n💡 *Tip:* Use \`.pingweb <url>\` to test website response time`;
+      responseText += `\n📝 *Example:* .pingweb google.com`;
     }
-    
+
     await sock.sendMessage(chatId, {
       text: responseText,
       edit: sent.key,
@@ -77,4 +76,3 @@ module.exports = {
     });
   }
 };
-

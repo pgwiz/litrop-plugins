@@ -1,5 +1,7 @@
-const axios = require('axios');
+const { fetchHtml, ogTags } = require('../lib/freeProviders');
 
+// Free provider: X public profile page OpenGraph tags (verified live
+// 2026-12-12). The previous discardapi backend is down (503).
 module.exports = {
   command: 'xstalk',
   aliases: ['twstalk', 'xprofile'],
@@ -9,55 +11,33 @@ module.exports = {
 
   async handler(sock, message, args, context = {}) {
     const chatId = context.chatId || message.key.remoteJid;
-
     if (!args.length) {
-      return await sock.sendMessage(chatId, {
-        text: '*Please provide a Twitter username.*\nExample: .xstalk HarmeetSinghPk'
+      return sock.sendMessage(chatId, {
+        text: '*Please provide an X username.*\nExample: .xstalk elonmusk'
       }, { quoted: message });
     }
-
-    const username = args[0];
-
+    const username = args[0].replace(/^@/, '');
+    if (!/^\w{1,15}$/.test(username)) {
+      return sock.sendMessage(chatId, { text: '❌ Invalid X username.' }, { quoted: message });
+    }
     try {
-      const { data } = await axios.get(`https://discardapi.dpdns.org/api/stalk/twitter`, {
-        params: { apikey: 'guru', username: username }
-      });
-
-      if (!data?.result) {
-        return await sock.sendMessage(chatId, { text: '❌ Twitter user not found.' }, { quoted: message });
+      const html = await fetchHtml(`https://x.com/${encodeURIComponent(username)}`);
+      const og = ogTags(html);
+      if (!og.title || /doesn.t exist|account suspended/i.test(og.title)) {
+        return sock.sendMessage(chatId, { text: '❌ X user not found.' }, { quoted: message });
       }
-
-      const result = data.result;
-      const profileImage = result.profile?.image || null;
-      const bannerImage = result.profile?.banner || null;
-      const verifiedMark = result.verified ? '✅ Verified' : '';
-
-      const caption = `🐦 *Twitter Profile Info*\n\n` +
-                      `👤 Name: ${result.name || 'N/A'} ${verifiedMark}\n` +
-                      `🆔 Username: @${result.username || 'N/A'}\n` +
-                      `📝 Bio: ${result.description || 'N/A'}\n` +
-                      `📍 Location: ${result.location || 'N/A'}\n` +
-                      `📅 Joined: ${new Date(result.created_at).toDateString()}\n\n` +
-                      `👥 Followers: ${result.stats?.followers || 0}\n` +
-                      `➡ Following: ${result.stats?.following || 0}\n` +
-                      `❤️ Likes: ${result.stats?.likes || 0}\n` +
-                      `🖼 Media: ${result.stats?.media || 0}\n` +
-                      `🐦 Tweets: ${result.stats?.tweets || 0}\n` +
-                      `🔗 Profile URL: https://twitter.com/${result.username}`;
-
-      if (profileImage) {
-        await sock.sendMessage(chatId, { image: { url: profileImage }, caption: caption }, { quoted: message });
+      const caption = `🐦 *X Profile Info*\n\n` +
+        `👤 ${og.title}\n` +
+        `📝 Bio: ${og.description || 'N/A'}\n\n` +
+        `🔗 Profile URL: https://x.com/${username}`;
+      if (og.image) {
+        await sock.sendMessage(chatId, { image: { url: og.image }, caption }, { quoted: message });
       } else {
         await sock.sendMessage(chatId, { text: caption }, { quoted: message });
       }
-
-      if (bannerImage) {
-        await sock.sendMessage(chatId, { image: { url: bannerImage }, caption: `📌 Banner of @${username}` });
-      }
-
     } catch (err) {
-      console.error('Twitter plugin error:', err);
-      await sock.sendMessage(chatId, { text: '❌ Failed to fetch Twitter profile.' }, { quoted: message });
+      console.error('X plugin error:', err.message);
+      await sock.sendMessage(chatId, { text: '❌ Failed to fetch X profile. Try again later.' }, { quoted: message });
     }
   }
 };
