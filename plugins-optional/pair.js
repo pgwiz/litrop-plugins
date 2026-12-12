@@ -1,4 +1,5 @@
-const axios = require('axios');
+const settings = require('../settings');
+// Lazy-loaded: const axios = require('axios');
 
 module.exports = {
   command: 'pair',
@@ -8,23 +9,16 @@ module.exports = {
   usage: '.pair 92305395XXXX',
 
   async handler(sock, message, args, context = {}) {
+    const axios = require('axios');
     const { chatId } = context;
 
-    const forwardInfo = {
-      forwardingScore: 1,
-      isForwarded: true,
-      forwardedNewsletterMessageInfo: {
-        newsletterJid: settings.newsletterJid || '120363179639202475@newsletter',
-        newsletterName: settings.newsletterName || 'PGWIZ-MD',
-        serverMessageId: -1
-      }
-    };
+    const { channelInfo } = require('../lib/messageConfig');
 
     let query = args.join('').trim();
     if (!query) {
       return await sock.sendMessage(chatId, {
         text: "❌ *Missing Number*\nExample: .pair 92305395XXXX",
-        contextInfo: forwardInfo
+        ...channelInfo
       }, { quoted: message });
     }
 
@@ -33,19 +27,32 @@ module.exports = {
     if (number.length < 10 || number.length > 15) {
       return await sock.sendMessage(chatId, {
         text: "❌ *Invalid Format*\nPlease provide the number with country code but without + or spaces.",
-        contextInfo: forwardInfo
+        ...channelInfo
       }, { quoted: message });
     }
 
     await sock.sendMessage(chatId, {
       text: "⚡ *Requesting code from server...*",
-      contextInfo: forwardInfo
+      ...channelInfo
     }, { quoted: message });
 
     try {
-      const response = await axios.get(`https://mega-pairing.onrender.com/pair?number=${number}`, {
-        timeout: 60000
-      });
+      let response = null;
+      const endpoints = [
+        `https://session-s.pgwiz.cloud/pair?number=${number}`,
+        `https://mega-pairing.onrender.com/pair?number=${number}`
+      ];
+      for (const url of endpoints) {
+        try {
+          response = await axios.get(url, {
+            headers: { 'Accept': 'application/json' },
+            timeout: 35000
+          });
+          if (response?.data?.code && !response.data.code.includes("Unavailable") && !response.data.code.includes("Error")) {
+            break;
+          }
+        } catch {}
+      }
 
       if (response.data && response.data.code) {
         const pairingCode = response.data.code;
@@ -54,7 +61,7 @@ module.exports = {
           throw new Error("Server is busy");
         }
 
-        const successText = `✅ *PGWIZ-MD PAIRING CODE*\n\n` +
+        const successText = `✅ *${(settings.botName || 'PGWIZ-MD').toUpperCase()} PAIRING CODE*\n\n` +
           `Code: *${pairingCode}*\n\n` +
           `*How to use:*\n` +
           `1. Open WhatsApp Settings\n` +
@@ -65,7 +72,7 @@ module.exports = {
 
         await sock.sendMessage(chatId, {
           text: successText,
-          contextInfo: forwardInfo
+          ...channelInfo
         }, { quoted: message });
 
       } else {
@@ -86,7 +93,7 @@ module.exports = {
 
       await sock.sendMessage(chatId, {
         text: errorMsg,
-        contextInfo: forwardInfo
+        ...channelInfo
       }, { quoted: message });
     }
   }

@@ -1,6 +1,7 @@
+const settings = require('../settings');
 /*****************************************************************************
  *                                                                           *
- *                     Developed By Bot Owner                                *
+ *                     Developed By pgwiz                                *
  *                                                                           *
  *  🌐  GitHub   : https://github.com/pgwiz                         *
  *  ▶️  YouTube  : https://youtube.com/@pgwiz                       *
@@ -14,7 +15,7 @@
  *****************************************************************************/
 
 
-const axios = require('axios');
+// Lazy-loaded: const axios = require('axios');
 
 module.exports = {
   command: 'getpage',
@@ -24,6 +25,7 @@ module.exports = {
   usage: '.getpage <url>',
 
   async handler(sock, message, args, context = {}) {
+    const axios = require('axios');
     const chatId = context.chatId || message.key.remoteJid;
     const url = args[0];
 
@@ -34,7 +36,7 @@ module.exports = {
     try {
       await sock.sendMessage(chatId, { text: '🌐 *Fetching source code...*' });
       
-      const res = await axios.get(url);
+      const res = await axios.get(url, { timeout: 15000 });
       const html = res.data;
       const buffer = Buffer.from(html, 'utf-8');
 
@@ -53,7 +55,7 @@ module.exports = {
 
 /*****************************************************************************
  *                                                                           *
- *                     Developed By Bot Owner                                *
+ *                     Developed By pgwiz                                *
  *                                                                           *
  *  🌐  GitHub   : https://github.com/pgwiz                         *
  *  ▶️  YouTube  : https://youtube.com/@pgwiz                       *
@@ -65,4 +67,3 @@ module.exports = {
  *                 Unauthorized copying or distribution is prohibited.       *
  *                                                                           *
  *****************************************************************************/
-

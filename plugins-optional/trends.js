@@ -1,4 +1,4 @@
-const apiClient = require('api-qasim');
+const Qasim = require('api-qasim');
 
 module.exports = {
   command: 'trends',
@@ -20,7 +20,7 @@ module.exports = {
         return;
       }
 
-      const result = await apiClient.trendtwit(country);
+      const result = await Qasim.trendtwit(country);
 
       if (!result) {
         throw new Error('No data received');

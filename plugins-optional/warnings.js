@@ -8,18 +8,19 @@ const MYSQL_URL = process.env.MYSQL_URL;
 const SQLITE_URL = process.env.DB_URL;
 const HAS_DB = !!(MONGO_URL || POSTGRES_URL || MYSQL_URL || SQLITE_URL);
 
-const warningsFilePath = path.join(__dirname, '../data/warnings.json');
+const warningsFilePath = path.join(process.cwd(), 'data', 'warnings.json');
 
 async function loadWarnings() {
   if (HAS_DB) {
     const warnings = await store.getSetting('global', 'warnings');
     return warnings || {};
   } else {
-    if (!fs.existsSync(warningsFilePath)) {
-      fs.writeFileSync(warningsFilePath, JSON.stringify({}), 'utf8');
+    try {
+      if (!fs.existsSync(warningsFilePath)) return {};
+      return JSON.parse(fs.readFileSync(warningsFilePath, 'utf8')) || {};
+    } catch {
+      return {};
     }
-    const data = fs.readFileSync(warningsFilePath, 'utf8');
-    return JSON.parse(data);
   }
 }
 
@@ -31,8 +32,9 @@ module.exports = {
   usage: '.warnings [@user]',
   groupOnly: true,
   
-  async handler(sock, message, args, context) {
-    const { chatId, channelInfo } = context;
+  async handler(sock, message, args, context = {}) {
+    const chatId = context.chatId || message.key.remoteJid;
+    const channelInfo = context.channelInfo || {};
     
     const mentionedJidList = message.message?.extendedTextMessage?.contextInfo?.mentionedJid || [];
     

@@ -1,5 +1,5 @@
-const axios = require('axios');
-
+// Mirrors PGWIZ-MD gitclone.js, keeping the gitclone2 command name.
+// Owner/repo are charset-validated before they reach the GitHub API URL.
 module.exports = {
   command: 'gitclone2',
   aliases: ['githubdl2', 'clone2'],
@@ -8,49 +8,43 @@ module.exports = {
   usage: '.gitclone2 <github-link>',
 
   async handler(sock, message, args, context = {}) {
-    const { chatId } = context;
-    const regex = /(?:https|git)(?::\/\/|@)github\.com[\/:]([^\/:]+)\/(.+)/i;
+    const chatId = context.chatId || message.key.remoteJid;
+    const channelInfo = context.channelInfo || {};
+    const input = (args || []).join(' ').trim();
+
+    if (!input) {
+      return await sock.sendMessage(chatId, {
+        text: '❌ *Missing Link!*\n\nExample: .gitclone2 https://github.com/pgwiz/PGWIZ-MD',
+        ...channelInfo
+      }, { quoted: message });
+    }
+
+    let user = '';
+    let repo = '';
+    const match = input.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
+    if (match) {
+      user = match[1];
+      repo = match[2].replace(/\.git$/i, '');
+    } else if ((args || []).length >= 2) {
+      user = args[0].trim();
+      repo = args[1].trim().replace(/\.git$/i, '');
+    }
+    if (!/^[A-Za-z0-9_.-]+$/.test(user) || !/^[A-Za-z0-9_.-]+$/.test(repo) || user.includes('..') || repo.includes('..')) {
+      return await sock.sendMessage(chatId, { text: '⚠️ *Invalid GitHub link!*', ...channelInfo }, { quoted: message });
+    }
 
     try {
-      const link = args[0];
-
-      if (!link) {
-        return await sock.sendMessage(chatId, { 
-          text: `❌ *Missing Link!*\n\nExample: .gitclone2 https://github.com/pgwiz/PGWIZ-MD` 
-        }, { quoted: message });
-      }
-
-      if (!regex.test(link)) {
-        return await sock.sendMessage(chatId, { text: '⚠️ *Invalid GitHub link!*' }, { quoted: message });
-      }
-
-      let [_, user, repo] = link.match(regex) || [];
-      repo = repo.replace(/.git$/, '');
-      
-      const url = `https://api.github.com/repos/${user}/${repo}/zipball`;
-
-      const response = require('axios').head;
-      const headRes = await axios.head(url);
-      const contentDisposition = headRes.headers['content-disposition'];
-      
-      let filename = `${repo}.zip`;
-      if (contentDisposition) {
-        const match = contentDisposition.match(/attachment; filename=(.*)/);
-        if (match) filename = match[1];
-      }
-
-      await sock.sendMessage(chatId, { text: `✳️ *Wait, sending repository...*` }, { quoted: message });
-
+      await sock.sendMessage(chatId, { text: '✳️ *Wait, sending repository...*', ...channelInfo }, { quoted: message });
       await sock.sendMessage(chatId, {
-        document: { url: url },
-        fileName: filename,
+        document: { url: `https://api.github.com/repos/${user}/${repo}/zipball` },
+        fileName: `${repo}.zip`,
         mimetype: 'application/zip',
-        caption: `📦 *Repository:* ${user}/${repo}\n✨ *Cloned by PGWIZ-MD*`
+        caption: `📦 *Repository:* ${user}/${repo}`,
+        ...channelInfo
       }, { quoted: message });
-
     } catch (err) {
-      console.error('Gitclone Error:', err);
-      await sock.sendMessage(chatId, { text: '❌ *Failed to download the repository.* Make sure it is public.' }, { quoted: message });
+      console.error('Gitclone2 Error:', err.message);
+      await sock.sendMessage(chatId, { text: '❌ *Failed to download the repository.* Make sure it is public.', ...channelInfo }, { quoted: message });
     }
   }
 };

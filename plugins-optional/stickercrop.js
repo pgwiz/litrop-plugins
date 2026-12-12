@@ -1,4 +1,4 @@
-const { downloadMediaMessage } = require('@whiskeysockets/baileys');
+const { downloadMediaMessage } = require('../lib/baileys/loader');
 const { exec } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -10,8 +10,8 @@ async function stickercropFromBuffer(inputBuffer, isAnimated) {
   const tmpDir = path.join(process.cwd(), 'tmp');
   if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
 
-  const tempInput = path.join(tmpDir, `cropbuf_${Date.now()}`);
-  const tempOutput = path.join(tmpDir, `cropbuf_out_${Date.now()}.webp`);
+  const tempInput = path.join(tmpDir, `cropbuf_${Date.now()}_${Math.random().toString(36).slice(2)}`);
+  const tempOutput = path.join(tmpDir, `cropbuf_out_${Date.now()}_${Math.random().toString(36).slice(2)}.webp`);
 
   fs.writeFileSync(tempInput, inputBuffer);
   const fileSizeKB = inputBuffer.length / 1024;
@@ -112,8 +112,8 @@ module.exports = {
         fs.mkdirSync(tmpDir, { recursive: true });
       }
       
-      const tempInput = path.join(tmpDir, `temp_${Date.now()}`);
-      const tempOutput = path.join(tmpDir, `crop_${Date.now()}.webp`);
+      const tempInput = path.join(tmpDir, `temp_${Date.now()}_${Math.random().toString(36).slice(2)}`);
+      const tempOutput = path.join(tmpDir, `crop_${Date.now()}_${Math.random().toString(36).slice(2)}.webp`);
 
       fs.writeFileSync(tempInput, mediaBuffer);
       
@@ -128,12 +128,12 @@ module.exports = {
       
       if (isAnimated) {
         if (isLargeFile) {
-          ffmpegCommand = `ffmpeg -i "${tempInput}" -t 2 -vf "crop=min(iw\\,ih):min(iw\\,ih),scale=512:512,fps=8" -c:v libwebp -preset default -loop 0 -vsync 0 -pix_fmt yuva420p -quality 30 -compression_level 6 -b:v 100k -max_muxing_queue_size 1024 "${tempOutput}"`;
+          ffmpegCommand = `ffmpeg -y -i "${tempInput}" -t 2 -vf "crop=min(iw\\,ih):min(iw\\,ih),scale=512:512,fps=8" -c:v libwebp -preset default -loop 0 -vsync 0 -pix_fmt yuva420p -quality 30 -compression_level 6 -b:v 100k -max_muxing_queue_size 1024 "${tempOutput}"`;
         } else {
-          ffmpegCommand = `ffmpeg -i "${tempInput}" -t 3 -vf "crop=min(iw\\,ih):min(iw\\,ih),scale=512:512,fps=12" -c:v libwebp -preset default -loop 0 -vsync 0 -pix_fmt yuva420p -quality 50 -compression_level 6 -b:v 150k -max_muxing_queue_size 1024 "${tempOutput}"`;
+          ffmpegCommand = `ffmpeg -y -i "${tempInput}" -t 3 -vf "crop=min(iw\\,ih):min(iw\\,ih),scale=512:512,fps=12" -c:v libwebp -preset default -loop 0 -vsync 0 -pix_fmt yuva420p -quality 50 -compression_level 6 -b:v 150k -max_muxing_queue_size 1024 "${tempOutput}"`;
         }
       } else {
-        ffmpegCommand = `ffmpeg -i "${tempInput}" -vf "crop=min(iw\\,ih):min(iw\\,ih),scale=512:512,format=rgba" -c:v libwebp -preset default -loop 0 -vsync 0 -pix_fmt yuva420p -quality 75 -compression_level 6 "${tempOutput}"`;
+        ffmpegCommand = `ffmpeg -y -i "${tempInput}" -vf "crop=min(iw\\,ih):min(iw\\,ih),scale=512:512,format=rgba" -c:v libwebp -preset default -loop 0 -vsync 0 -pix_fmt yuva420p -quality 75 -compression_level 6 "${tempOutput}"`;
       }
 
       await new Promise((resolve, reject) => {

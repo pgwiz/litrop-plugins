@@ -1,9 +1,9 @@
 const axios = require('axios');
-const { fromBuffer } = require('file-type')
+const { fromBuffer } = require('file-type');
 
 module.exports = {
   command: 'fetch',
-  aliases: ['get', 'download'],
+  aliases: ['get', 'fetchfile'],
   category: 'tools',
   description: 'Download a file directly from a URL',
   usage: '.fetch <url>',
@@ -19,7 +19,7 @@ module.exports = {
     try {
       await sock.sendMessage(chatId, { text: '📡 *Fetching data...*' });
       
-      const res = await axios.get(url, { responseType: 'arraybuffer' });
+      const res = await axios.get(url, { responseType: 'arraybuffer', timeout: 30000 });
       const buffer = Buffer.from(res.data, 'binary');
       const type = await fromBuffer(buffer);
 

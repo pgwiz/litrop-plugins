@@ -1,5 +1,7 @@
-const { downloadMediaMessage } = require('@whiskeysockets/baileys');
-const sharp = require('sharp');
+const settings = require('../settings');
+const { channelInfo } = require('../lib/messageConfig');
+const { downloadMediaMessage } = require('../lib/baileys/loader');
+// Lazy-loaded: const sharp = require('sharp');
 
 module.exports = {
   command: 'blur',
@@ -8,6 +10,7 @@ module.exports = {
   description: 'Apply a blur effect to an image',
   usage: '.blur (reply to an image or send image with caption)',
   async handler(sock, message, args, context = {}) {
+    const sharp = require('sharp');
     const chatId = context.chatId || message.key.remoteJid;
     const quotedMessage = message.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     try {
@@ -37,15 +40,7 @@ module.exports = {
       await sock.sendMessage(chatId, {
         image: blurredImage,
         caption: '✨ *Image Blurred Successfully!*',
-        contextInfo: {
-          forwardingScore: 1,
-          isForwarded: true,
-          forwardedNewsletterMessageInfo: {
-            newsletterJid: settings.newsletterJid || '120363179639202475@newsletter',
-            newsletterName: settings.newsletterName || 'PGWIZ-MD',
-            serverMessageId: -1
-          }
-        }
+        ...channelInfo
       }, { quoted: message });
 
     } catch (error) {

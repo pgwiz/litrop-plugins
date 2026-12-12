@@ -1,9 +1,9 @@
-const sharp = require('sharp');
+// Lazy-loaded: const sharp = require('sharp');
 const fs = require('fs');
 const fsPromises = require('fs/promises');
 const fse = require('fs-extra');
 const path = require('path');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const { downloadContentFromMessage } = require('../lib/baileys/loader');
 
 const tempDir = './temp';
 if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir);
@@ -26,6 +26,7 @@ module.exports = {
     description: 'Convert a sticker to an image',
     usage: '.s2img (reply to a sticker)',
     async handler(sock, message, args, context = {}) {
+    const sharp = require('sharp');
         const chatId = context.chatId || message.key.remoteJid;
 
         try {

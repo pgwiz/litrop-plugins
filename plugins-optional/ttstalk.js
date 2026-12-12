@@ -1,5 +1,7 @@
-const axios = require('axios');
+const { fetchHtml, fmtNum } = require('../lib/freeProviders');
 
+// Free provider: TikTok public profile page embedded JSON (verified live
+// 2026-12-12). The previous discardapi backend is down (503).
 module.exports = {
   command: 'ttstalk',
   aliases: ['tikstalk', 'ttprofile'],
@@ -9,49 +11,41 @@ module.exports = {
 
   async handler(sock, message, args, context = {}) {
     const chatId = context.chatId || message.key.remoteJid;
-
     if (!args.length) {
-      return await sock.sendMessage(chatId, {
-        text: '*Please provide a TikTok username.*\nExample: .ttstalk truepakistanofficial'
+      return sock.sendMessage(chatId, {
+        text: '*Please provide a TikTok username.*\nExample: .ttstalk tiktok'
       }, { quoted: message });
     }
-
-    const username = args[0];
-
+    const username = args[0].replace(/^@/, '');
+    if (!/^[\w.]{2,24}$/.test(username)) {
+      return sock.sendMessage(chatId, { text: '❌ Invalid TikTok username.' }, { quoted: message });
+    }
     try {
-      const { data } = await axios.get('https://discardapi.dpdns.org/api/stalk/tiktok', {
-        params: { apikey: 'guru', username: username }
-      });
-
-      if (!data?.result?.user) {
-        return await sock.sendMessage(chatId, { text: '❌ TikTok user not found.' }, { quoted: message });
+      const html = await fetchHtml(`https://www.tiktok.com/@${encodeURIComponent(username)}`);
+      const pick = (re) => { const m = html.match(re); return m ? m[1] : null; };
+      const uniqueId = pick(/"uniqueId":"([^"]+)"/);
+      if (!uniqueId) {
+        return sock.sendMessage(chatId, { text: '❌ TikTok user not found.' }, { quoted: message });
       }
-
-      const user = data.result.user;
-      const stats = data.result.statsV2 || data.result.stats;
-      const profileImage = user.avatarLarger || user.avatarMedium || user.avatarThumb;
-      const verifiedMark = user.verified ? '✅ Verified' : '';
-
       const caption = `🎵 *TikTok Profile Info*\n\n` +
-                      `👤 Nickname: ${user.nickname || 'N/A'} ${verifiedMark}\n` +
-                      `🆔 Username: @${user.uniqueId || 'N/A'}\n` +
-                      `📝 Bio: ${user.signature || 'N/A'}\n` +
-                      `🔒 Private Account: ${user.privateAccount ? 'Yes' : 'No'}\n\n` +
-                      `👥 Followers: ${stats?.followerCount || 0}\n` +
-                      `➡ Following: ${stats?.followingCount || 0}\n` +
-                      `❤️ Likes: ${stats?.heartCount || 0}\n` +
-                      `🎥 Videos: ${stats?.videoCount || 0}\n\n` +
-                      `🔗 Profile URL: https://www.tiktok.com/@${user.uniqueId}`;
-
-      if (profileImage) {
-        await sock.sendMessage(chatId, { image: { url: profileImage }, caption: caption }, { quoted: message });
+        `👤 Nickname: ${pick(/"nickname":"([^"]*)"/) || 'N/A'}${/"verified":true/.test(html) ? ' ✅ Verified' : ''}\n` +
+        `🆔 Username: @${uniqueId}\n` +
+        `📝 Bio: ${pick(/"signature":"([^"]*)"/) || 'N/A'}\n` +
+        `🔒 Private Account: ${/"privateAccount":true/.test(html) ? 'Yes' : 'No'}\n\n` +
+        `👥 Followers: ${fmtNum(pick(/"followerCount":(\d+)/))}\n` +
+        `➡ Following: ${fmtNum(pick(/"followingCount":(\d+)/))}\n` +
+        `❤️ Likes: ${fmtNum(pick(/"heartCount":(\d+)/))}\n` +
+        `🎥 Videos: ${fmtNum(pick(/"videoCount":(\d+)/))}\n\n` +
+        `🔗 Profile URL: https://www.tiktok.com/@${uniqueId}`;
+      const avatar = pick(/"avatarLarger":"([^"]+)"/) || pick(/"avatarMedium":"([^"]+)"/);
+      if (avatar) {
+        await sock.sendMessage(chatId, { image: { url: avatar.replace(/\\\//g, '/') }, caption }, { quoted: message });
       } else {
         await sock.sendMessage(chatId, { text: caption }, { quoted: message });
       }
-
     } catch (err) {
-      console.error('TikTok plugin error:', err);
-      await sock.sendMessage(chatId, { text: '❌ Failed to fetch TikTok profile.' }, { quoted: message });
+      console.error('TikTok plugin error:', err.message);
+      await sock.sendMessage(chatId, { text: '❌ Failed to fetch TikTok profile. Try again later.' }, { quoted: message });
     }
   }
 };

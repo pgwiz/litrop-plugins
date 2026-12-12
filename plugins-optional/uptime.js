@@ -44,10 +44,10 @@ module.exports = {
     
     const startedAt = new Date(Date.now() - uptimeMs).toLocaleString();
     const ramMb = (process.memoryUsage().rss / 1024 / 1024).toFixed(1);
-    const commandCount = commandHandler.commands.size;
+    const commandCount = commandHandler.commands?.size ?? 0;
 
     const text =
-      `🤖 *PGWIZ-MD STATUS*\n\n` +
+      `🤖 *${(require('../settings').botName || 'PGWIZ-MD').toUpperCase()} STATUS*\n\n` +
       `⏱ Uptime: ${formatUptime(uptimeMs)}\n` +
       `🚀 Started: ${startedAt}\n` +
       `📦 Plugins: ${commandCount}\n` +

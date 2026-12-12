@@ -1,4 +1,6 @@
-const fetch = require('node-fetch');
+const settings = require('../settings');
+const { channelInfo } = require('../lib/messageConfig');
+// Lazy-loaded: const fetch = require('node-fetch');
 
 module.exports = {
     command: 'simp',
@@ -7,6 +9,7 @@ module.exports = {
     description: 'Generate a simp card for a user',
     usage: '.simp (reply to user or mention someone)',
     async handler(sock, message, args, context = {}) {
+    const fetch = require('node-fetch');
         const chatId = context.chatId || message.key.remoteJid;
         const sender = message.key.participant || message.key.remoteJid;
 
@@ -39,30 +42,14 @@ module.exports = {
             await sock.sendMessage(chatId, {
                 image: imageBuffer,
                 caption: '*your religion is simping*',
-                contextInfo: {
-                    forwardingScore: 1,
-                    isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: settings.newsletterJid || '120363179639202475@newsletter',
-                        newsletterName: settings.newsletterName || 'PGWIZ-MD',
-                        serverMessageId: -1
-                    }
-                }
+                ...channelInfo
             }, { quoted: message });
 
         } catch (error) {
             console.error('Simp Command Error:', error);
             await sock.sendMessage(chatId, {
                 text: '❌ Sorry, I couldn\'t generate the simp card. Please try again later!',
-                contextInfo: {
-                    forwardingScore: 1,
-                    isForwarded: true,
-                    forwardedNewsletterMessageInfo: {
-                        newsletterJid: settings.newsletterJid || '120363179639202475@newsletter',
-                        newsletterName: settings.newsletterName || 'PGWIZ-MD',
-                        serverMessageId: -1
-                    }
-                }
+                ...channelInfo
             }, { quoted: message });
         }
     }
