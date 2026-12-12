@@ -64,6 +64,31 @@ async function ensureDefaultSticker(state) {
     }
 }
 
+
+/**
+ * Own identity forms. Baileys 7 sock.user.id can be a LID ("123:63@lid"),
+ * not a phone JID — never fabricate `${lidDigits}@s.whatsapp.net`.
+ * PN only from a PN-shaped creds.me.id / user.id or lidMapping.
+ */
+async function resolveSelfForms(sock) {
+    const bare = (j) => (j ? String(j).split(':')[0].split('@')[0] : null);
+    const domain = (j) => (j && String(j).includes('@') ? String(j).split('@')[1] : null);
+    let pn = null, lid = null;
+    for (const c of [sock?.authState?.creds?.me?.id, sock?.user?.id, sock?.user?.jid, sock?.authState?.creds?.me?.lid, sock?.user?.lid]) {
+        if (!c) continue;
+        if (domain(c) === 's.whatsapp.net' && !pn) pn = bare(c) + '@s.whatsapp.net';
+        if (domain(c) === 'lid' && !lid) lid = bare(c) + '@lid';
+    }
+    if (!pn && lid && typeof sock?.signalRepository?.lidMapping?.getPNForLID === 'function') {
+        try {
+            const mapped = await sock.signalRepository.lidMapping.getPNForLID(lid);
+            if (mapped && /^\d+$/.test(bare(mapped) || '')) pn = bare(mapped) + '@s.whatsapp.net';
+        } catch (_) {}
+    }
+    const forms = [pn, lid].filter(Boolean);
+    return { pn, lid, forms, numbers: forms.map(bare) };
+}
+
 async function handleMentionDetection(sock, chatId, message) {
     try {
         if (message.key?.fromMe) return;
@@ -72,14 +97,9 @@ async function handleMentionDetection(sock, chatId, message) {
         await ensureDefaultSticker(state);
         if (!state.enabled) return;
 
-        const rawId = sock.user?.id || sock.user?.jid || '';
-        if (!rawId) return;
-        const botNum = rawId.split('@')[0].split(':')[0];
-        const botJids = [
-            `${botNum}@s.whatsapp.net`,
-            `${botNum}@whatsapp.net`,
-            rawId
-        ];
+        const self = await resolveSelfForms(sock);
+        if (!self.forms.length) return;
+        const botJids = [...self.forms, ...(self.pn ? [self.pn.replace('@s.whatsapp.net', '@whatsapp.net')] : [])];
         const msg = message.message || {};
         const contexts = [
             msg.extendedTextMessage?.contextInfo,
@@ -112,14 +132,13 @@ async function handleMentionDetection(sock, chatId, message) {
                 ''
             ).toString();
             if (rawText) {
-                const safeBot = botNum.replace(/[-\s]/g, '');
-                const re = new RegExp(`@?${safeBot}\b`);
-                if (!re.test(rawText.replace(/\s+/g, ''))) return;
+                const hit = self.numbers.some(n => new RegExp(`@?${n}\\b`).test(rawText.replace(/\s+/g, '')));
+                if (!hit) return;
             } else {
                 return;
             }
         }
-        const isBotMentioned = mentioned.some(j => botJids.includes(j));
+        const isBotMentioned = mentioned.some(j => botJids.includes(String(j).replace(/:\d+@/, '@')));
         if (!isBotMentioned) return;
         
         if (!state.assetPath) {

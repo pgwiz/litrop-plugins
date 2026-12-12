@@ -745,26 +745,39 @@ function getQuotedText(contextInfo) {
 /**
  * Checks if the bot is explicitly mentioned or replied to in a group
  */
-function isBotAddressedInGroup(sock, message, innerMsg, userMessage) {
-    const botId = sock?.user?.id || sock?.user?.jid || '';
-    if (!botId) return false;
 
-    const botNumber = botId.split(':')[0].split('@')[0];
-    const botLid = sock?.user?.lid || '';
-    const botLidNumber = botLid ? botLid.split(':')[0].split('@')[0] : '';
-
-    const botJidTargets = new Set([
-        botNumber,
-        botId,
-        `${botNumber}@s.whatsapp.net`,
-        `${botNumber}@whatsapp.net`
-    ]);
-    if (botLidNumber) {
-        botJidTargets.add(botLidNumber);
-        botJidTargets.add(`${botLidNumber}@lid`);
+/**
+ * Own identity forms (sync). Baileys 7 sock.user.id can be a LID
+ * ("123:63@lid"), not a phone JID — the LID digits must never be treated
+ * as the bot's phone number. PN only from a PN-shaped creds.me.id/user.id.
+ */
+function selfIdentity(sock) {
+    const bare = (j) => (j ? String(j).split(':')[0].split('@')[0] : '');
+    const domain = (j) => (j && String(j).includes('@') ? String(j).split('@')[1] : '');
+    let pn = '', lid = '';
+    for (const c of [sock?.authState?.creds?.me?.id, sock?.user?.id, sock?.user?.jid, sock?.authState?.creds?.me?.lid, sock?.user?.lid]) {
+        if (!c) continue;
+        if (domain(c) === 's.whatsapp.net' && !pn) pn = bare(c) + '@s.whatsapp.net';
+        if (domain(c) === 'lid' && !lid) lid = bare(c) + '@lid';
     }
-    if (sock?.user?.jid) {
-        botJidTargets.add(sock.user.jid);
+    return { pn, lid, pnNumber: bare(pn), lidNumber: bare(lid) };
+}
+
+function isBotAddressedInGroup(sock, message, innerMsg, userMessage) {
+    const self = selfIdentity(sock);
+    if (!self.pn && !self.lid) return false;
+    const botNumber = self.pnNumber;
+    const botLidNumber = self.lidNumber;
+
+    const botJidTargets = new Set();
+    if (self.pn) {
+        botJidTargets.add(botNumber);
+        botJidTargets.add(self.pn);
+        botJidTargets.add(`${botNumber}@whatsapp.net`);
+    }
+    if (self.lid) {
+        botJidTargets.add(botLidNumber);
+        botJidTargets.add(self.lid);
     }
 
     const contextInfo = extractContextInfo(innerMsg) || extractContextInfo(message?.message);
@@ -774,8 +787,8 @@ function isBotAddressedInGroup(sock, message, innerMsg, userMessage) {
         const mentioned = contextInfo.mentionedJid || [];
         for (const jid of mentioned) {
             if (!jid) continue;
-            const cleanNum = jid.split(':')[0].split('@')[0];
-            if (botJidTargets.has(cleanNum) || botJidTargets.has(jid)) {
+            const cleanJid = String(jid).replace(/:\d+@/, '@');
+            if (botJidTargets.has(cleanJid)) {
                 return true;
             }
         }
@@ -783,8 +796,8 @@ function isBotAddressedInGroup(sock, message, innerMsg, userMessage) {
         // 2. Check quoted message participant (reply to bot)
         const participant = contextInfo.participant || '';
         if (participant) {
-            const cleanPart = participant.split(':')[0].split('@')[0];
-            if (botJidTargets.has(cleanPart) || botJidTargets.has(participant)) {
+            const cleanPart = String(participant).replace(/:\d+@/, '@');
+            if (botJidTargets.has(cleanPart)) {
                 return true;
             }
         }
@@ -823,10 +836,9 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
             const addressed = isBotAddressedInGroup(sock, message, actualMsg, userMessage);
             if (!isReplyAll && !addressed) return;
 
-            const botId = sock.user?.id || sock.user?.jid || '';
-            const botNumber = (botId || '').split(':')[0].split('@')[0];
-            const botLid = sock.user?.lid || '';
-            const botLidNumber = botLid ? botLid.split(':')[0].split('@')[0] : '';
+            const self = selfIdentity(sock);
+            const botNumber = self.pnNumber;
+            const botLidNumber = self.lidNumber;
 
             let promptText = (rawText || userMessage || '').trim();
             if (botNumber) {

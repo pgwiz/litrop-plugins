@@ -1,3 +1,27 @@
+/**
+ * Own identity forms. Baileys 7 sock.user.id can be a LID ("123:63@lid"),
+ * not a phone JID — never fabricate `${lidDigits}@s.whatsapp.net`.
+ * PN only from a PN-shaped creds.me.id / user.id or lidMapping.
+ */
+async function resolveSelfForms(sock) {
+    const bare = (j) => (j ? String(j).split(':')[0].split('@')[0] : null);
+    const domain = (j) => (j && String(j).includes('@') ? String(j).split('@')[1] : null);
+    let pn = null, lid = null;
+    for (const c of [sock?.authState?.creds?.me?.id, sock?.user?.id, sock?.user?.jid, sock?.authState?.creds?.me?.lid, sock?.user?.lid]) {
+        if (!c) continue;
+        if (domain(c) === 's.whatsapp.net' && !pn) pn = bare(c) + '@s.whatsapp.net';
+        if (domain(c) === 'lid' && !lid) lid = bare(c) + '@lid';
+    }
+    if (!pn && lid && typeof sock?.signalRepository?.lidMapping?.getPNForLID === 'function') {
+        try {
+            const mapped = await sock.signalRepository.lidMapping.getPNForLID(lid);
+            if (mapped && /^\d+$/.test(bare(mapped) || '')) pn = bare(mapped) + '@s.whatsapp.net';
+        } catch (_) {}
+    }
+    const forms = [pn, lid].filter(Boolean);
+    return { pn, lid, forms, numbers: forms.map(bare) };
+}
+
 module.exports = {
     command: 'kick',
     aliases: ['remove', 'fire'],
@@ -35,67 +59,22 @@ module.exports = {
             return;
         }
 
-        const botId = sock.user?.id || '';
-        const botLid = sock.user?.lid || '';
-        const botPhoneNumber = botId.includes(':') ? botId.split(':')[0] : (botId.includes('@') ? botId.split('@')[0] : botId);
-        const botIdFormatted = botPhoneNumber + '@s.whatsapp.net';
-        
-        const botLidNumeric = botLid.includes(':') ? botLid.split(':')[0] : (botLid.includes('@') ? botLid.split('@')[0] : botLid);
-        const botLidWithoutSuffix = botLid.includes('@') ? botLid.split('@')[0] : botLid;
+        const self = await resolveSelfForms(sock);
+        const selfForms = new Set(self.forms);
+        const norm = (j) => String(j || '').replace(/:\d+@/, '@');
 
         const metadata = await sock.groupMetadata(chatId);
         const participants = metadata.participants || [];
 
         const isTryingToKickBot = usersToKick.some(userId => {
-            const userPhoneNumber = userId.includes(':') ? userId.split(':')[0] : (userId.includes('@') ? userId.split('@')[0] : userId);
-            const userLidNumeric = userId.includes('@lid') ? userId.split('@')[0].split(':')[0] : '';
-            
-            const directMatch = (
-                userId === botId ||
-                userId === botLid ||
-                userId === botIdFormatted ||
-                userPhoneNumber === botPhoneNumber ||
-                (userLidNumeric && botLidNumeric && userLidNumeric === botLidNumeric)
-            );
-            
-            if (directMatch) {
-                return true;
-            }
-            
-            const participantMatch = participants.some(p => {
-                const pPhoneNumber = p.phoneNumber ? p.phoneNumber.split('@')[0] : '';
-                const pId = p.id ? p.id.split('@')[0] : '';
-                const pLid = p.lid ? p.lid.split('@')[0] : '';
-                const pFullId = p.id || '';
-                const pFullLid = p.lid || '';
-                
-                const pLidNumeric = pLid.includes(':') ? pLid.split(':')[0] : pLid;
-                
-                const isThisParticipantBot = (
-                    pFullId === botId ||
-                    pFullLid === botLid ||
-                    pLidNumeric === botLidNumeric ||
-                    pPhoneNumber === botPhoneNumber ||
-                    pId === botPhoneNumber ||
-                    p.phoneNumber === botIdFormatted ||
-                    (botLid && pLid && botLidWithoutSuffix === pLid)
-                );
-                
-                if (isThisParticipantBot) {
-                    return (
-                        userId === pFullId ||
-                        userId === pFullLid ||
-                        userPhoneNumber === pPhoneNumber ||
-                        userPhoneNumber === pId ||
-                        userId === p.phoneNumber ||
-                        (pLid && userLidNumeric && userLidNumeric === pLidNumeric) ||
-                        (userLidNumeric && pLidNumeric && userLidNumeric === pLidNumeric)
-                    );
-                }
-                return false;
-            });
-            
-            return participantMatch;
+            if (selfForms.has(norm(userId))) return true;
+            // The bot's participant record may carry the other identity
+            // form (id=PN + lid, or id=LID + phoneNumber) than the mention.
+            const botParticipant = participants.find(p =>
+                [p.id, p.lid, p.phoneNumber].some(f => f && selfForms.has(norm(f))));
+            return !!botParticipant &&
+                [botParticipant.id, botParticipant.lid, botParticipant.phoneNumber]
+                    .some(f => f && norm(f) === norm(userId));
         });
 
         if (isTryingToKickBot) {
